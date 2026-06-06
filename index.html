@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProbViz — Probability Distribution Explorer</title>
+
+  <!-- External libraries -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- App styles -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ── SIDEBAR ─────────────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1 class="glow">ProbViz</h1>
+      <p>Distribution Explorer</p>
+    </div>
+
+    <!-- Mode toggle -->
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="btn-sim" onclick="switchMode('sim')">
+        <span class="icon">⚡</span>
+        <div>
+          <div class="mode-label">Simulation</div>
+          <div class="mode-sub">C8 — Model distributions</div>
+        </div>
+      </button>
+      <button class="mode-btn" id="btn-data" onclick="switchMode('data')">
+        <span class="icon">📊</span>
+        <div>
+          <div class="mode-label">Data Modeling</div>
+          <div class="mode-sub">C9 — Fit to CSV data</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- ── SIM CONTROLS ───────────────────────────────────────────────────── -->
+    <div id="sim-controls">
+
+      <div class="sidebar-section">
+        <div class="section-label">Distribution</div>
+        <div class="field-row">
+          <select id="dist-select" onchange="onDistChange()">
+            <option value="uniform">Uniform</option>
+            <option value="triangular">Triangular</option>
+            <option value="linear">Linear</option>
+            <option value="piecewise">Piecewise</option>
+            <option value="normal">Normal</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Dynamic parameter fields injected by JS -->
+      <div class="sidebar-section" id="params-section"></div>
+
+      <div class="sidebar-section">
+        <div class="section-label">Probability Query</div>
+
+        <div class="prob-type-tabs">
+          <button class="prob-tab active" data-type="below"   onclick="setProbType('below')">P(X&lt;a)</button>
+          <button class="prob-tab"        data-type="above"   onclick="setProbType('above')">P(X&gt;b)</button>
+          <button class="prob-tab"        data-type="between" onclick="setProbType('between')">P(a,b)</button>
+        </div>
+
+        <!-- Below -->
+        <div id="prob-input-below">
+          <div class="field-row">
+            <div class="field-label">Upper bound (a)</div>
+            <input type="number" id="prob-a" value="0.5" step="0.01" oninput="updateProbability()" />
+          </div>
+        </div>
+
+        <!-- Above -->
+        <div id="prob-input-above" class="hidden">
+          <div class="field-row">
+            <div class="field-label">Lower bound (b)</div>
+            <input type="number" id="prob-b" value="0.5" step="0.01" oninput="updateProbability()" />
+          </div>
+        </div>
+
+        <!-- Between -->
+        <div id="prob-input-between" class="hidden">
+          <div class="field-row">
+            <div class="field-label">Lower (a)</div>
+            <input type="number" id="prob-ba" value="0.25" step="0.01" oninput="updateProbability()" />
+          </div>
+          <div class="field-row">
+            <div class="field-label">Upper (b)</div>
+            <input type="number" id="prob-bb" value="0.75" step="0.01" oninput="updateProbability()" />
+          </div>
+        </div>
+
+        <!-- Result display -->
+        <div class="prob-result">
+          <div class="label">PROBABILITY</div>
+          <div class="value" id="prob-value">—</div>
+          <div class="formula" id="prob-formula"></div>
+        </div>
+      </div>
+
+    </div><!-- /sim-controls -->
+
+    <!-- ── DATA CONTROLS ──────────────────────────────────────────────────── -->
+    <div id="data-controls" class="hidden">
+      <div class="sidebar-section">
+        <div class="section-label">Fit Model</div>
+        <div class="field-row">
+          <select id="fit-select" onchange="onFitChange()">
+            <option value="uniform">Uniform</option>
+            <option value="triangular">Triangular</option>
+            <option value="linear">Linear</option>
+            <option value="piecewise">Piecewise Uniform</option>
+            <option value="normal">Normal</option>
+          </select>
+        </div>
+      </div>
+      <div class="sidebar-section" id="fit-params-section"></div>
+    </div>
+
+  </aside><!-- /sidebar -->
+
+  <!-- ── MAIN CONTENT ───────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- SIMULATION PAGE -->
+    <div id="sim-page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Simulation Mode</div>
+          <span class="page-badge">C8 Criteria</span>
+        </div>
+      </div>
+
+      <!-- Stats bar -->
+      <div class="stats-bar" id="sim-stats">
+        <div class="stat-chip"><div class="s-label">Mean</div>   <div class="s-value" id="stat-mean">—</div></div>
+        <div class="stat-chip"><div class="s-label">Variance</div><div class="s-value" id="stat-var">—</div></div>
+        <div class="stat-chip"><div class="s-label">Std Dev</div><div class="s-value" id="stat-sd">—</div></div>
+        <div class="stat-chip"><div class="s-label">Support</div><div class="s-value" id="stat-support">—</div></div>
+      </div>
+
+      <!-- Chart -->
+      <div class="chart-card">
+        <canvas id="sim-chart"></canvas>
+      </div>
+    </div><!-- /sim-page -->
+
+    <!-- DATA MODELING PAGE -->
+    <div id="data-page" class="hidden">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Data Modeling Mode</div>
+          <span class="page-badge" style="background:rgba(124,106,247,.1);color:var(--accent2);border-color:rgba(124,106,247,.2);">C9 Criteria</span>
+        </div>
+      </div>
+
+      <!-- Upload zone -->
+      <label for="file-input">
+        <div class="upload-zone" id="upload-zone">
+          <div class="up-icon">📂</div>
+          <p><strong>Drop a CSV file here</strong> or click to browse</p>
+          <p style="margin-top:6px;">Expects a single numerical column</p>
+        </div>
+      </label>
+      <input type="file" id="file-input" accept=".csv" onchange="handleCSV(event)" />
+
+      <!-- Chart -->
+      <div class="chart-card" style="min-height:380px;">
+        <canvas id="data-chart"></canvas>
+      </div>
+
+      <!-- Summary (hidden until data loaded) -->
+      <div id="data-summary" class="hidden">
+        <div class="stats-bar" id="data-stats-bar"></div>
+        <div class="fit-card" style="margin-top:12px;">
+          <div class="fit-title">Estimated Parameters</div>
+          <table class="param-table" id="param-table-body"></table>
+          <div class="eval-box" id="eval-text"></div>
+        </div>
+      </div>
+    </div><!-- /data-page -->
+
+    <!-- ── AI DEVELOPMENT RECORD FOOTER ──────────────────────────────────── -->
+    <footer class="ai-footer">
+      <h2>🤖 AI Development Record</h2>
+      <p>This application was built with AI assistance. Conversation links are archived below for transparency and reproducibility.</p>
+      <div class="ai-links">
+        <a href="https://claude.ai/chat/0a512e18-05f0-4689-a3b3-74dbdb6e996a" target="_blank" class="ai-link">💬 AI Conversation</a>
+      </div>
+    </footer>
+
+  </main><!-- /main -->
+
+</div><!-- /app-shell -->
+
+<!-- App logic -->
+<script src="app.js"></script>
+
+</body>
+</html>
